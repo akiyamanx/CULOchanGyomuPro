@@ -218,17 +218,32 @@ const EtcWorkflow = (() => {
         render();
     }
     function isManaged(date) {return Boolean(ready&&statementState().days[date]);}
+    // The first field of the existing ETC fingerprint is the route signature.
+    // Compare it separately when the toll itself is not part of the claim.
+    function hasCurrentMileage(row, day) {
+        if (!day || day.planChanged || row.distance === '') return false;
+        try {
+            const [oldRoute] = JSON.parse(row.etcPdfFingerprint);
+            return oldRoute === EtcJourney.signature(day) && Number(row.distance) === EtcJourney.distance(day);
+        } catch { return false; }
+    }
     function assertSynced() {
         if(!ready)throw new Error('ETCの保存データを確認中です。');
         const evidence=statementState();
         if(evidence===state&&changedPlans()){render();persist();}
-        for(const row of ExpenseManager.getRowsData()) {
+        const staleMileageRows = new Map();
+        for(const [index,row] of ExpenseManager.getRowsData().entries()) {
             if(!row.etcPdfFingerprint)continue;
             const d=evidence.days[row.date];
+            if (HighwayReview.status(row.highwayReview) !== 'claim') {
+                if (!hasCurrentMileage(row, d)) staleMileageRows.set(index,row.date);
+                continue;
+            }
             if(!d||d.planChanged||row.etcPdfFingerprint!==EtcJourney.fingerprint(evidence.records,d))throw new Error(row.date+' のETC・訪問順が変更されています。明細を確認して精算書へ反映し直してください。');
             const total=EtcJourney.totals(evidence.records,d);
             if(ExpenseManager.parseHighway(row.highway)!==total.amount||Number(row.highwayCount)!==total.accepted.length||Number(row.distance)!==EtcJourney.distance(d))throw new Error(row.date+' の金額・距離がETC確認内容と違います。反映し直してください。');
         }
+        return staleMileageRows;
     }
     async function reflect() {
         if(savedDraftEtc&&!draftMode)throw new Error('精算書を変更するには「この下書きのETCに戻る」を選んでください。');
@@ -240,6 +255,7 @@ const EtcWorkflow = (() => {
     }
     async function preview() {
         await capture();const d=day();if(!d||d.planChanged)throw new Error('訪問順を確認してください。');
+        if(ExpenseManager.blocksEtcSubmission(d.date))throw new Error(d.date+' の高速代は保留または対象外です。明細は残っていますが、提出用PDFにはできません。');
         const total=EtcJourney.totals(state.records,d);if(!total.accepted.length)throw new Error('本部に提出する明細を確認して確定してください。');
         if(total.pending&&!confirm('要確認 '+total.pending+'件を除き、本部の確定分だけPDFにしますか？'))return;
         const items=total.accepted.map(r=>({...r,captionLines:['日付：'+r.date+' '+r.time,'区間：'+(r.legId==='shared'?'共通区間':d.legs.find(l=>l.id===r.legId).label),'訪問先：'+r.visitCompany,'目的：'+r.machineName+'・'+r.purpose,...(r.claimAmount!==r.amount?['本部提出額：'+r.claimAmount+'円（証明書 '+r.amount+'円）']:[]),...(r.note?['メモ：'+r.note]:[])]}));
