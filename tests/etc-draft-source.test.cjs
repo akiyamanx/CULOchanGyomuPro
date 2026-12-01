@@ -19,6 +19,7 @@ async function fixture() {
         document:{getElementById:get,querySelectorAll:()=>[]},alert:text=>alerts.push(text),confirm:text=>{confirms.push(text);return allow;},
         setTimeout,clearTimeout,structuredClone,
         EtcStore:{read:async()=>structuredClone(live),save:async()=>{}},
+        AppProfile:{staging:true},
         EtcView:{mount(){},options(){},trip(){},records(){},totals(){}},
         DataStorage:{getCustomersForWorkspace:()=>[],getRoutes:()=>[]},
         ExpenseDraftStore:{get:async id=>records.get(id),list:async()=>[],save:async d=>records.set(d.id,d),remove:async id=>{if(removeFails)throw new Error('保存先のエラー');records.delete(id);}},
@@ -27,7 +28,7 @@ async function fixture() {
         window:{jspdf:{jsPDF:class {save(filename){output.push(filename);}}}},
         PdfRenderer:{addPage:async(_pdf,dom)=>output.push(dom)}
     });
-    for (const f of ['expense-import','etc-journey','expense-manager','etc-workflow','expense-draft-receipts'])
+    for (const f of ['expense-import','etc-journey','expense-manager','etc-proof-sync','etc-workflow','expense-draft-receipts'])
         vm.runInContext(fs.readFileSync(require.resolve('../expense/'+f+'.js'),'utf8'),ctx);
     const [manager,etc,journey]=vm.runInContext('[ExpenseManager,EtcWorkflow,EtcJourney]',ctx);
     const date=draft.etcEvidence.selectedDate;
@@ -197,4 +198,28 @@ test('精算PDFは確認用と明示し、古い距離・ガソリン代・保�
     assert.match(dom.children.at(-1).textContent,/750円/);
     assert.equal(row.distance,'10');
     assert.equal(row.gasCost,'30');
+});
+
+test('再発行候補は精算への反映・精算書とETC提出PDFを止め、除外後に新しい金額だけ使う',async()=>{
+    const {etc,draft,manager,get,ctx,alerts}=await fixture();
+    const [row]=manager.getRowsData(), day=draft.etcEvidence.days[row.date];
+    const old=draft.etcEvidence.records[0];
+    Object.assign(old,{issuer:'T1234567890123',time:'08:42',entry:'試験入口',exit:'試験出口'});
+    const newer={...old,id:'reissued-proof',amount:600,claimAmount:600};
+    draft.etcEvidence.records.push(newer);
+    const journey=vm.runInContext('EtcJourney',ctx);
+    row.etcPdfFingerprint=journey.fingerprint(draft.etcEvidence.records,day);
+    manager.blocksEtcSubmission=()=>false;
+    let reflected=0;
+    manager.applyEtcDay=(_day,total)=>{reflected=total.amount;};
+    etc.load(draft.etcEvidence);
+    assert.throws(()=>etc.assertSynced(),/同じ走行の再発行候補/);
+    await assert.rejects(etc.preview(),/同じ走行の再発行候補/);
+    await get('etcReflect').onclick();
+    assert.match(alerts.at(-1),/同じ走行の再発行候補/);
+    assert.equal(reflected,0);
+    old.owner='other';journey.confirm(old,day);
+    etc.load(draft.etcEvidence);
+    await get('etcReflect').onclick();
+    assert.equal(reflected,600);
 });

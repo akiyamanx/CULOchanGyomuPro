@@ -34,20 +34,23 @@ const EtcView = (() => {
     }
     function records(state,day) {
         const records=state.records.filter(r=>r.date===state.selectedDate);
+        const groups=EtcJourney.revisionGroups(records,state.selectedDate);
         document.getElementById('etcRecords').innerHTML=records.length?records.map(r=>{
             const index=state.records.indexOf(r),valid=EtcJourney.validDecision(r,day),candidates=EtcJourney.candidates(r,day),top=candidates[0];
+            const group=groups.get(r.id);
+            const reissue=group?'<p class="etc-suggested">'+(group.distinct?'別々の走行として確認済み。':'再発行の候補 '+group.records.length+'件。原本の取扱番号や「確」を見比べ、古いものは「提出しない」で確定。')+'<br>取扱番号：'+e(r.number||'記載なし')+'</p><button type="button" class="btn btn-secondary" data-etc-action="distinct-trips" data-index="'+index+'">'+(group.distinct?'別走行の確認を戻す':'別走行として確認')+'</button>':'';
             const choices=[['','区間を選ぶ'],...(day?.legs||[]).map(l=>[l.id,l.label]),['shared','複数の区間にまたがる（共通）']];
-            return '<article class="etc-record" data-record-index="'+index+'"><div class="etc-receipt-head"><img src="'+e(r.imageDataUrl)+'" alt="元のETC利用証明書" loading="lazy"><div><strong>'+e(r.time)+'　¥'+r.amount.toLocaleString()+'</strong><p>'+e(r.entry||'入口記載なし')+' → '+e(r.exit||'出口記載なし')+'</p><span class="etc-badge '+(valid?r.owner:'pending')+'">'+(valid?(r.owner==='hq'?'本部・確定':'別の仕事・確定'):'要確認')+'</span><p class="parking-caption">'+e(r.sourceName)+'・'+r.sourcePage+'ページ</p></div></div>'+
-                (r.legSuggested&&r.legId&&!valid?'<p class="etc-suggested">区間を提案しました（未確定）。内容を確認して「確認して確定」を押してください。</p>':'')+'<p class="etc-candidate">'+(top?'候補：'+e(top.label)+'<br>'+e(top.reasons.join(' ／ '))+(candidates[1]?.score===top.score?' ／ 他にも同順位の候補あり':''):'区間を選んで確認してください。')+'</p>'+
-                '<div class="etc-fields">'+field('移動区間',select('record',index,'legId',r.legId,choices))+field('提出先',select('record',index,'owner',r.owner,[['hold','あとで確認'],['hq','本部に提出'],['other','別の仕事']]))+'</div>'+
+            return '<article class="etc-record" data-record-index="'+index+'"><div class="etc-receipt-head"><img src="'+e(r.imageDataUrl)+'" alt="元のETC利用証明書" loading="lazy"><div><strong>'+e(r.time)+'　¥'+r.amount.toLocaleString()+'</strong><p>'+e(r.entry||'入口記載なし')+' → '+e(r.exit||'出口記載なし')+'</p><span class="etc-badge '+(valid?r.owner:'pending')+'">'+(valid?(r.owner==='hq'?'本部・確定':'提出対象外・確定'):'要確認')+'</span><p class="parking-caption">'+e(r.sourceName)+'・'+r.sourcePage+'ページ</p></div></div>'+
+                reissue+(r.legSuggested&&r.legId&&!valid?'<p class="etc-suggested">区間を提案しました（未確定）。内容を確認して「確認して確定」を押してください。</p>':'')+'<p class="etc-candidate">'+(top?'候補：'+e(top.label)+'<br>'+e(top.reasons.join(' ／ '))+(candidates[1]?.score===top.score?' ／ 他にも同順位の候補あり':''):'区間を選んで確認してください。')+'</p>'+
+                '<div class="etc-fields">'+field('移動区間',select('record',index,'legId',r.legId,choices))+field('提出先',select('record',index,'owner',r.owner,[['hold','あとで確認'],['hq','本部に提出'],['other','提出しない']]))+'</div>'+
                 '<details class="etc-caption"'+(r.owner==='hq'?' open':'')+'><summary>提出内容を確認・修正</summary><div class="etc-fields">'+field('本部への提出額（円）',input('record',index,'claimAmount',r.claimAmount,'number'))+field('訪問先',input('record',index,'visitCompany',r.visitCompany))+field('機種名',input('record',index,'machineName',r.machineName))+field('作業内容',input('record',index,'purpose',r.purpose))+field('メモ・共通区間の説明',input('record',index,'note',r.note))+'</div></details>'+
                 '<div class="etc-toolbar">'+(top?'<button type="button" class="btn btn-secondary" data-etc-action="candidate" data-index="'+index+'">候補の区間を選ぶ</button>':'')+'<button type="button" class="btn btn-save" data-etc-action="confirm" data-index="'+index+'">確認して確定</button></div><details><summary>元の証明書を拡大</summary><img class="etc-proof-large" src="'+e(r.imageDataUrl)+'" alt="ETC証明書の全体"></details></article>';
         }).join(''):'<p class="empty-msg">この日のETC明細はありません。利用証明書PDFを追加するか、明細のある日を選んでください。</p>';
     }
     function totals(state,day) {
         const total=EtcJourney.totals(state.records,day);
-        document.getElementById('etcTotals').textContent='本部：'+total.accepted.length+'件 ¥'+total.amount.toLocaleString()+' ／ 別の仕事：'+total.other+'件 ／ 要確認：'+(day?total.pending:state.records.filter(r=>r.date===state.selectedDate).length)+'件';
-        document.querySelectorAll('[data-record-index]').forEach(card=>{const r=state.records[Number(card.dataset.recordIndex)],valid=EtcJourney.validDecision(r,day),badge=card.querySelector('.etc-badge');badge.className='etc-badge '+(valid?r.owner:'pending');badge.textContent=valid?(r.owner==='hq'?'本部・確定':'別の仕事・確定'):'要確認';});
+        document.getElementById('etcTotals').textContent='本部：'+total.accepted.length+'件 ¥'+total.amount.toLocaleString()+' ／ 提出対象外：'+total.other+'件 ／ 要確認：'+(day?total.pending:state.records.filter(r=>r.date===state.selectedDate).length)+'件'+(total.revisionConflict?' ／ 再発行候補を確認するまで提出できません。':'');
+        document.querySelectorAll('[data-record-index]').forEach(card=>{const r=state.records[Number(card.dataset.recordIndex)],valid=EtcJourney.validDecision(r,day),badge=card.querySelector('.etc-badge');badge.className='etc-badge '+(valid?r.owner:'pending');badge.textContent=valid?(r.owner==='hq'?'本部・確定':'提出対象外・確定'):'要確認';});
     }
     function routeLine(day) {
         const line=document.querySelector('#etcTrip .etc-route-line');
