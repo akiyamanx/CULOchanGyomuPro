@@ -5,10 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <script src="shared/app-profile.js?v=20261029-1"></script>
     <script src="shared/app-storage.js?v=20261030-4"></script>
-    <title>CULOchan業務Pro</title>
+    <title>COCOMI業務Pro</title>
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#16324a">
     <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="COCOMI業務">
     <link rel="apple-touch-icon" href="icons/icon-192.png">
     <link rel="stylesheet" href="styles/common.css">
     <link rel="stylesheet" href="styles/receipt.css?v=20261019-2">
@@ -25,7 +26,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
-    <link rel="stylesheet" href="styles/workflow.css?v=20261120-expense-3">
+    <link rel="stylesheet" href="styles/workflow.css?v=20261205-series-1">
     <link rel="stylesheet" href="styles/map-workspace.css?v=20261121-5">
     <link rel="stylesheet" href="styles/settings.css?v=20261019-15">
     <link rel="stylesheet" href="styles/request-import.css">
@@ -39,7 +40,11 @@
     <a class="skip-link" href="#mainContent">作業画面へ移動</a>
     <header class="app-header">
         <div class="brand-mark" aria-hidden="true">C</div>
-        <div><h1 class="app-title">CULOchan<span class="accent">業務</span>Pro</h1><p class="app-tagline">訪問から精算まで、ひとつの流れに。</p></div>
+        <div class="brand-text">
+            <div class="mg-series" aria-label="COCOMI WORKS SERIES">COCOMI WORKS<span class="mg-series-sub">SERIES</span></div>
+            <h1 class="app-title">COCOMI<span class="accent">業務</span>Pro</h1>
+            <p class="app-tagline">訪問から精算まで、ひとつの流れに。</p>
+        </div>
         <button class="settings-btn mailbox-btn" id="mailBoxBtn" type="button" aria-label="メールBOXを開く">📬 <span>メールBOX</span><b class="mailbox-badge" id="mailBoxBadge" hidden></b></button>
         <button class="settings-btn" onclick="AppCore.openSettings()" aria-label="アプリの設定">⚙ <span>設定</span></button>
     </header>

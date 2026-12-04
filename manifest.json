@@ -1,6 +1,6 @@
 {
-    "name": "CULOchan業務Pro",
-    "short_name": "業務Pro",
+    "name": "COCOMI業務Pro",
+    "short_name": "COCOMI業務",
     "description": "交通費精算・レシートスキャナー・メンテナンスマップ統合アプリ",
     "start_url": "./index.html",
     "display": "standalone",
