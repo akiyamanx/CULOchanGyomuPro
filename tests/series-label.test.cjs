@@ -42,7 +42,7 @@ test('シリーズ名の字間は他アプリと同じ（ヘッダー用の色�
 
 test('本番のSWキャッシュ名を進め、お試し版のキャッシュは消さない', () => {
     const sw = read('sw.js');
-    assert.match(sw, /const CACHE_NAME = 'gyomupro-v100';/);
+    assert.match(sw, /const CACHE_NAME = 'gyomupro-v101';/);
     assert.doesNotMatch(sw, /gyomupro-v99'/);
     assert.match(sw, /!name\.startsWith\('gyomupro-stg-'\)/);
 });
