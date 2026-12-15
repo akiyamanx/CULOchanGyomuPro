@@ -82,6 +82,7 @@ const DistanceCalc = (() => {
 
         // 区間ごとに距離計算（途中から／途中まで高速はICで2つに分けて合計する）
         const HS = (typeof HighwaySegments !== 'undefined') ? HighwaySegments : null;
+        let allowanceKm = 0; // 従来の精算に使った、区間別に整数へ丸めた合計
         let highwayM = 0;
         let generalM = 0;
         const segments = [];
@@ -131,6 +132,7 @@ const DistanceCalc = (() => {
                 const gd = HS && HS.generalDetour ? HS.generalDetour(from, to, choice, c.generalM) : null;
                 if (gd && gd.warn && !seg.detourWarn) seg.detourWarn = `⚠️ 下道部分が長すぎます（${choice.ic.name}まで直線で約${Math.round(gd.straightKm)}kmなのに下道${Math.round(gd.generalKm)}km）。ICの入口の位置がずれている可能性があります`;
                 segments.push(seg);
+                allowanceKm += Math.round((c.generalM + c.highwayM) / 1000);
                 highwayM += c.highwayM;
                 generalM += c.generalM;
             } catch (err) {
@@ -144,7 +146,7 @@ const DistanceCalc = (() => {
         }
         segments.forEach((sg, i) => { const m = mapData.find(x => x.seg === i); if (m) m.warn = !!sg.detourWarn; });
         const totalM = generalM + highwayM;
-        return { totalM, generalM, highwayM, totalKm: kmAtOneDecimal(totalM),
+        return { totalM, generalM, highwayM, allowanceKm, totalKm: kmAtOneDecimal(totalM),
             highwayKm: kmAtOneDecimal(highwayM), generalKm: kmAtOneDecimal(generalM), segments, mapData };
     }
 

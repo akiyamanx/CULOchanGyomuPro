@@ -58,6 +58,7 @@ const ExpensePdf = (() => {
 
             let distDisp = '';
             if (r.distance) distDisp = r.distance + 'キロ';
+            if (r.distance && r.routeAllowanceDistance != null) distDisp += '\n算定 ' + r.routeAllowanceDistance + 'キロ';
             if (gas) distDisp += '\n' + gas + '円';
 
             let hwDisp = '';
@@ -196,7 +197,7 @@ const ExpensePdf = (() => {
         if (reviewOnly && !confirm('訪問順や距離の再確認が必要です：' + [...new Set(staleMileageRows.values())].join('、')
             + '\n該当日の走行距離・距離分の金額を除き、駐車場代などを確認用PDFにしますか？ 提出用PDFは距離を確認し直してから出力してください。')) return;
         const rows = reviewOnly ? claimRows.map((row,index) => staleMileageRows.has(index)
-            ? {...row, distance:'', gasCost:''} : row) : claimRows;
+            ? {...row, distance:'', routeAllowanceDistance:undefined, gasCost:''} : row) : claimRows;
         busy = true;
         AppCore.showLoading('精算書PDF生成中...');
         try {
