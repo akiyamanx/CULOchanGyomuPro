@@ -334,8 +334,7 @@ const RouteManager = (() => {
                 await ParkingManager.settled?.();
                 if (DataStorage.getCurrentWorkspaceId() !== workspace || distanceSignature(routeId, date) !== signature) throw new Error('対象月または訪問先が変わりました。計算し直してください');
                 const dest = buildDestinationText(ordered);
-                ExpenseManager.applyRoute(date, result.allowanceKm ?? result.totalKm, dest,
-                    {routeDisplayDistance:Number.isFinite(result.allowanceKm) ? result.totalKm : undefined});
+                ExpenseManager.applyRoute(date, result.totalKm, dest);
                 ExpenseManager.syncParking(date);
                 offerMarkDone(ordered, date);
                 AppCore.switchTab('expense');
