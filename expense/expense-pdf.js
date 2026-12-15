@@ -185,7 +185,9 @@ const ExpensePdf = (() => {
         try { if (typeof EtcWorkflow !== 'undefined') staleMileageRows = EtcWorkflow.assertSynced(); }
         catch(error) { alert(error.message); return; }
         const header = ExpenseManager.getHeaderData();
-        const claimRows = ExpenseManager.getClaimRows();
+        let claimRows;
+        try { claimRows = ExpenseManager.getClaimRows(); }
+        catch (error) { alert(error.message); return; }
         if (!header.submitDate) { alert('提出日を入力してください'); return; }
         if (claimRows.some(row => (row.distance || row.highway || row.parking || row.other || row.ship || row.train || row.air || row.hotel) && !row.date)) {
             alert('金額・距離がある明細には利用日を入力してください'); return;
