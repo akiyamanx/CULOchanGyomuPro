@@ -187,12 +187,21 @@ const ExpenseManager = (() => {
         return Number(yen);
     }
 
+    // 旧版で保存済みの下書きは、距離を変更しないかぎり旧計算を維持する。
+    const MILEAGE_LEGACY = 'legacy-v103';
+    const MILEAGE_FRACTIONAL = 'fractional-v104';
+    function rowGasCost(mode, distance) {
+        if (mode !== MILEAGE_LEGACY) return calcGasCost(distance);
+        const km = Math.max(0, parseInt(distance, 10) || 0);
+        return Math.min(Math.max(km - 100, 0), 100) * 30 + Math.max(km - 200, 0) * 38;
+    }
+
     function mileage(row) {
         const route = row.querySelector('.exp-distance').value;
         const field = row.querySelector('.exp-measured-distance');
         const measured = field?.value ?? '';
         const invalid = !!field?.validity?.badInput || (measured !== '' && (!/^\d+(?:\.\d+)?$/.test(measured) || !Number.isFinite(Number(measured))));
-        return {route, measured, invalid, effective: invalid ? '' : (measured !== '' ? measured : route)};
+        return {route, measured, invalid, mode:row.dataset.mileageRule || MILEAGE_FRACTIONAL, effective: invalid ? '' : (measured !== '' ? measured : route)};
     }
 
     function assertMeasuredMileage() {
@@ -202,17 +211,21 @@ const ExpenseManager = (() => {
     }
 
     function updateMileageDisplay(row) {
-        const {measured,invalid,effective} = mileage(row);
-        const gas = calcGasCost(effective);
+        const {measured,invalid,effective,mode} = mileage(row);
+        const gas = rowGasCost(mode,effective);
         row.querySelector('.exp-gas').value = gas || '';
         const note = row.querySelector('.exp-effective-distance');
         if (note) note.textContent = invalid ? '実測距離には0以上の数値を入力してください。'
-            : effective !== '' ? '精算に使う距離：' + effective + ' km（' + (measured !== '' ? '実測' : '参考') + '）' : '';
+            : effective !== '' ? '精算に使う距離：' + effective + ' km（' + (measured !== '' ? '実測' : '参考') + '）'
+              + (mode === MILEAGE_LEGACY ? ' ／ 保存時の計算を維持' : '') : '';
         return gas;
     }
 
     function onDistanceChange(input) {
-        if (input.closest('.exp-row')) recalculate();
+        const row = input.closest('.exp-row');
+        if (!row) return;
+        if (input === row.querySelector('.exp-measured-distance')) row.dataset.mileageRule = MILEAGE_FRACTIONAL;
+        recalculate();
     }
 
     function _parseHighway(value) {
@@ -311,7 +324,8 @@ const ExpenseManager = (() => {
                 transport: row.querySelector('.exp-transport').value,
                 distance: km.route,
                 ...(km.measured !== '' ? {measuredDistance:km.measured} : {}),
-                gasCost: String(calcGasCost(km.effective) || ''),
+                ...(km.route !== '' || km.measured !== '' ? {mileageRule:km.mode} : {}),
+                gasCost: String(rowGasCost(km.mode,km.effective) || ''),
                 highway: row.querySelector('.exp-highway').value,
                 highwayCount: row.querySelector('.exp-highway-count').value,
                 ...(rowHighwayReview(row) ? {highwayReview:rowHighwayReview(row)} : {}),
@@ -389,6 +403,7 @@ const ExpenseManager = (() => {
                 return;
             }
             if (measured) measured.value = '';
+            row.dataset.mileageRule = MILEAGE_FRACTIONAL;
         }
         setRowDate(row,date);
         if (panel) panel.hidden = true;
@@ -662,6 +677,8 @@ const ExpenseManager = (() => {
         if (Number.isFinite(totalKm)) {
             const input = row.querySelector('.exp-distance');
             input.value = totalKm;
+            // 実測がある日は、地図ルートを更新しても実測の算定方式を変えない。
+            if (!row.querySelector('.exp-measured-distance')?.value) row.dataset.mileageRule = MILEAGE_FRACTIONAL;
             updateMileageDisplay(row);
         }
         if (!row.querySelector('.exp-transport').value) row.querySelector('.exp-transport').value = '自家用車';
@@ -826,6 +843,9 @@ const ExpenseManager = (() => {
                 row.querySelector('.exp-transport').value = rd.transport || '';
                 row.querySelector('.exp-distance').value = rd.distance || '';
                 row.querySelector('.exp-measured-distance').value = rd.measuredDistance ?? '';
+                if (rd.distance !== '' && rd.distance != null || rd.measuredDistance !== '' && rd.measuredDistance != null) {
+                    row.dataset.mileageRule = rd.mileageRule === MILEAGE_FRACTIONAL ? MILEAGE_FRACTIONAL : MILEAGE_LEGACY;
+                }
                 row.querySelector('.exp-highway').value = rd.highway || '';
                 row.querySelector('.exp-highway-count').value = rd.highwayCount || '';
                 row.querySelector('.exp-toll-status').value = HighwayReview.status(rd.highwayReview);
@@ -1003,7 +1023,7 @@ const ExpenseManager = (() => {
         onRowDateChange, reviewRowImports, getOrCreateDateRow, reviewEtcRecords, applyEtcRecords, syncParking, reflectParkingMonth, previewParkingReflection, showReflectedParking, applyRoute, reflectRouteAndParking, applyEtcDay,
         getHeaderData, getRowsData, getClaimRows:()=>{
             assertMeasuredMileage();
-            return getRowsData().map(({measuredDistance,...row})=>HighwayReview.forClaim({
+            return getRowsData().map(({measuredDistance,mileageRule,...row})=>HighwayReview.forClaim({
                 ...row,distance:measuredDistance ?? row.distance
             }));
         },
