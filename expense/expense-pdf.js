@@ -36,7 +36,7 @@ const ExpensePdf = (() => {
         const year = dateObj.getFullYear();
         const month = dateObj.getMonth() + 1;
         const day = dateObj.getDate();
-        const dateStr = year + '年　　' + month + '月　　' + day + '日';
+        const dateStr = Number.isNaN(dateObj.valueOf()) ? '未入力' : year + '年　　' + month + '月　　' + day + '日';
 
         const totals = { gas: 0, highway: 0, parking: 0, other: 0, ship: 0, train: 0, air: 0, hotel: 0, all: 0 };
         let dataRowsHtml = '';
@@ -197,6 +197,81 @@ const ExpensePdf = (() => {
             + '\n該当日の走行距離・距離分の金額を除き、駐車場代などを確認用PDFにしますか？ 提出用PDFは距離を確認し直してから出力してください。')) return;
         const rows = reviewOnly ? claimRows.map((row,index) => staleMileageRows.has(index)
             ? {...row, distance:'', gasCost:''} : row) : claimRows;
+        return renderPdf(header,rows,reviewOnly);
+    }
+
+    function checkedPacketRows(draft) {
+        const data=DailyDraft.compact(draft), rows=data.rows.map(HighwayReview.unpack);
+        if(EtcWorkflow.checkDraftRows(rows,data.etcEvidence).size)throw new Error('保存した走行距離を確認してください。');
+        for(const row of rows) {
+            const date=row.date, day=data.etcEvidence?.days?.[date], records=(data.etcEvidence?.records||[]).filter(r=>r.date===date);
+            if(HighwayReview.status(row.highwayReview)==='hold'||day?.planChanged||records.some(r=>!EtcJourney.validDecision(r,day))||
+                records.length&&HighwayReview.status(row.highwayReview)==='claim'&&!row.etcPdfFingerprint)
+                throw new Error(date+' のETCを確認して精算書へ反映してください。');
+        }
+        return rows;
+    }
+    // Keep the evidence check on the original calculated distance; render the chosen distance.
+    function savedClaimRow(row) {
+        return {...HighwayReview.forClaim(row),distance:row.measuredDistance || row.distance};
+    }
+    function openSavedPacket(draft) {
+        const data=DailyDraft.compact(draft), rows=data.rows.map(HighwayReview.unpack).map(savedClaimRow);
+        const dialog=document.createElement('dialog');
+        dialog.className='expense-packet-preview';dialog.setAttribute('aria-label','保存済み精算書のプレビュー');
+        dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+        const heading=document.createElement('h3'), close=document.createElement('button');
+        heading.textContent='精算書のプレビュー（未提出）';
+        close.type='button';close.className='btn btn-secondary';close.textContent='プレビューを閉じる';close.onclick=()=>dialog.close();
+        const page=_buildPdfDom(data,rows);page.removeAttribute('id');page.style.position='relative';page.style.left='0';
+        dialog.append(heading,close);
+        if(!draft.dailyTrashed&&draft.parkingStatus==='ready'){
+            const controls=document.createElement('div'), label=document.createElement('label');
+            const date=document.createElement('input'), save=document.createElement('button'), feedback=document.createElement('p');
+            date.type='date';date.value=DailyDraft.dateOk(data.submitDate)?data.submitDate:'';
+            label.append('提出日 ',date);
+            save.type='button';save.textContent='この精算書をPDFに保存';save.className='btn btn-primary';
+            feedback.setAttribute('role','status');
+            save.onclick=async()=>{
+                if(!DailyDraft.dateOk(date.value)){feedback.textContent='提出日を入力してください。提出そのものは行われません。';return;}
+                save.disabled=true;
+                try{
+                    checkedPacketRows(draft);
+                    await renderPdf({...data,submitDate:date.value},rows,false,'交通費精算_'+data.workDate+'.pdf');
+                }catch(e){feedback.textContent=e.message;}
+                finally{save.disabled=false;}
+            };
+            controls.className='daily-actions';controls.append(label,save,feedback);dialog.append(controls);
+        }
+        dialog.append(page);document.body.append(dialog);dialog.showModal();
+    }
+
+    async function dailyPdf(drafts,month) {
+        if (busy) throw new Error('PDFを作成中です。');
+        const dates=new Set(), rows=[], labels=new Set(), namePairs=new Set();
+        for(const draft of drafts){
+            if(draft.dailyTrashed||draft.dailyPurged)throw new Error('ゴミ箱や削除済みの下書きは出力できません。');
+            const data=DailyDraft.compact(draft), date=data.workDate, row=HighwayReview.unpack(data.rows[0]);
+            if(!date.startsWith(month+'-')||dates.has(date)||data.parkingStatus!=='ready'||HighwayReview.status(row.highwayReview)==='hold')
+                throw new Error('確認済みで、保留のない日付だけを選んでください。');
+            if(EtcWorkflow.checkDraftRows([row],data.etcEvidence).size)throw new Error(date+' の走行距離を確認してください。');
+            const etcDay=data.etcEvidence?.days?.[date], records=data.etcEvidence?.records||[];
+            if(etcDay?.planChanged || records.some(r=>!EtcJourney.validDecision(r,etcDay)) ||
+                records.length&&HighwayReview.status(row.highwayReview)==='claim'&&!row.etcPdfFingerprint)
+                throw new Error(date+' のETCと精算書への反映を確認してください。');
+            dates.add(date);namePairs.add(JSON.stringify([data.ssName,data.employeeName]));
+            if(data.ssName&&data.employeeName)labels.add(data.ssName+'・'+data.employeeName);
+            rows.push({...savedClaimRow(row),date,destCompany:row.destCompany||data.destCompany||'',destAddress:row.destAddress||data.destAddress||''});
+        }
+        if(!rows.length||namePairs.size!==1||labels.size!==1)throw new Error('同じSS・氏名の確認済み下書きを選んでください。');
+        const submitDate=ExpenseManager.getHeaderData().submitDate;
+        if(!DailyDraft.dateOk(submitDate))throw new Error('精算書の提出日を入れてください。');
+        const [ssName,employeeName]=JSON.parse([...namePairs][0]);
+        rows.sort((a,b)=>a.date.localeCompare(b.date));
+        return renderPdf({submitDate,ssName,employeeName,destCompany:'',destAddress:''},rows,false,'交通費精算_'+month+'.pdf');
+    }
+
+    async function renderPdf(header,rows,reviewOnly,filename) {
         busy = true;
         AppCore.showLoading('精算書PDF生成中...');
         try {
@@ -223,7 +298,8 @@ const ExpensePdf = (() => {
                 await PdfRenderer.addPage(pdf, dom);
                 dom.remove();
             }
-            pdf.save((reviewOnly ? '確認用_交通費精算_' : '交通費精算_') + header.submitDate.replace(/-/g, '') + '.pdf');
+            pdf.save(filename || (reviewOnly ? '確認用_交通費精算_' : '交通費精算_') + header.submitDate.replace(/-/g, '') + '.pdf');
+            return true;
         } catch (error) {
             console.error('[ExpensePdf]', error);
             alert('PDF生成に失敗しました\n' + error.message);
@@ -258,7 +334,7 @@ const ExpensePdf = (() => {
         overlay.appendChild(close); overlay.appendChild(dom); document.body.appendChild(overlay);
     }
 
-    return { generate, preview };
+    return { generate, dailyPdf, preview, checkedPacketRows, openSavedPacket };
 })();
 
 

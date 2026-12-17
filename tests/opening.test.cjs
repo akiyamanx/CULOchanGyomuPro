@@ -55,7 +55,7 @@ test('起動処理(BackupStore.start→ready→init)・OAuth・Gmail取り込み
 test('SW: オープニング一式を控えに入れ、本番用のキャッシュを使う', () => {
     const sw = read('sw.js');
     for (const f of ['./opening.css', './opening.js', './opening-scene.js', './opening-audio.js']) assert.ok(sw.includes("'" + f + "'"), f);
-    assert.match(sw, /const CACHE_NAME = 'gyomupro-v104';/);
+    assert.match(sw, /const CACHE_NAME = 'gyomupro-v105';/);
 });
 
 test('印刷ではオープニングを出さない', () => {
