@@ -409,3 +409,41 @@
 .exp-toll-queue summary { cursor: pointer; font-weight: 700; }
 #expHighwayHoldList { display: grid; gap: .4rem; }
 #expHighwayHoldList button { text-align: start; white-space: normal; overflow-wrap: anywhere; min-height: 42px; }
+
+/* Daily drafts: usable even in the narrow finish sidebar. */
+.daily-editor { margin-block: .75rem; padding: .6rem; border: 1px solid #b5cee2; border-radius: .5rem; }
+#dailyDraftCommands { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
+.daily-actions { display: flex; flex-wrap: wrap; gap: .4rem; margin-block: .4rem; }
+.daily-actions .btn, #dailyDriveList .btn { min-height: 44px; max-inline-size: 100%; white-space: normal; text-align: center; }
+.daily-items { padding: 0; list-style: none; }
+.daily-items li { border-block-start: 1px solid #b5cee2; padding-block: .6rem; overflow-wrap: anywhere; }
+.daily-items li label { display: flex; gap: .4rem; align-items: center; min-height: 44px; }
+#dailyDraftStatus { color: #164269; overflow-wrap: anywhere; }
+
+/* Daily draft feedback stays next to its controls, even after the list updates. */
+.daily-feedback { margin: .45rem 0 .65rem; padding: .55rem .7rem; border-inline-start: 3px solid #35728d; border-radius: .25rem; background: #edf6fb; color: #173c50; overflow-wrap: anywhere; }
+.daily-feedback-error { border-inline-start-color: #ab2b26; background: #fff2ef; color: #7a221c; }
+.daily-readonly { background: #f6f8fa; color: #24384a; border: 1px solid #bdcbd5; border-radius: .5rem; padding: .7rem; margin-block: .45rem; }
+.daily-readonly dl { display: grid; grid-template-columns: minmax(5.5em, 1fr) minmax(0, 2fr); gap: .35rem .55rem; margin: .6rem 0; }
+.daily-readonly dt { font-weight: 600; }
+.daily-readonly dd { margin: 0; overflow-wrap: anywhere; }
+.daily-readonly ul { margin-block: .3rem; padding-inline-start: 1.2rem; }
+.daily-readonly li { border: 0; padding: .2rem 0; }
+.daily-danger { margin-block: .55rem .2rem; }
+.daily-danger summary, .daily-danger .btn { min-height: 44px; }
+#dailyDraftCommands { min-inline-size: 0; }
+.daily-action-control { min-width: 0; max-width: 100%; flex: 0 1 auto; }
+.daily-action-control:has(.daily-feedback:not([hidden])) { flex-basis: 100%; }
+.daily-action-control > .daily-feedback { margin-top: .3rem; }
+@media (max-width: 720px) {
+    #expenseDraftsPane .daily-actions { display: grid; grid-template-columns: minmax(0, 1fr); }
+    #expenseDraftsPane .daily-action-control .btn { width: 100%; }
+}
+
+/* Saved expense packet preview, with no editor or submit action. */
+.daily-packet-detail {margin-top:.75rem; padding:.75rem; border:1px solid #c7d5dc; border-radius:10px;}
+.daily-packet-detail details {margin-block:.6rem; padding:.4rem; border-left:2px solid #becfd8;}
+.daily-packet-detail summary {cursor:pointer;min-height:32px;}
+.daily-proof-image {display:block; max-width:100%; max-height:520px; object-fit:contain; margin:auto;}
+.expense-packet-preview {box-sizing:border-box; max-width:96vw; max-height:90vh; padding:16px; overflow:auto; border:0; border-radius:12px;}
+.expense-packet-preview::backdrop {background:#203343a8;}
