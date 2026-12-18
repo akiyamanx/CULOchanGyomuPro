@@ -19,7 +19,7 @@
 // v94 - メール読み込みの失敗を理由別に案内し、原本判定の例外で取り込みを止めない
 // v101 - 起動時に COCOMI CORE オープニングを表示（オープニング4ファイルをキャッシュ）。保存・Gmail取り込み・連携の起動処理は変更なし
 // v102 - 起動オープニングに音（タップしてはじめる／音なしではじめる・設定に「はじめの音」）。保存・Gmail取り込み・連携の起動処理は変更なし
-const CACHE_NAME = 'gyomupro-v105';
+const CACHE_NAME = 'gyomupro-v106';
 // 本番の古いキャッシュだけ消す。同じオリジンのお試し版のキャッシュ(gyomupro-stg-)は消さない
 function ownCache(name) {
     return name.startsWith('gyomupro-') && !name.startsWith('gyomupro-stg-');
